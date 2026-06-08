@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug only: transcribe a WAV via adb broadcast for e2e checks. -->
+        <receiver
+            android:name=".debug.DebugTranscribeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.quadricepsflow.voice.DEBUG_TRANSCRIBE" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

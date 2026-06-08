@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quadriceps Flow</string>
+
+    <string name="accessibility_service_label">Quadriceps Flow — голосовой ввод</string>
+    <string name="accessibility_service_description">Quadriceps Flow показывает плавающую кнопку диктовки, когда открыта клавиатура, и вставляет распознанный текст в активное текстовое поле. Распознавание речи (GigaAM v3) выполняется полностью на устройстве — аудио никуда не отправляется. Доступ к содержимому экрана используется только для поиска активного текстового поля.</string>
+
+    <!-- Пузырь -->
+    <string name="bubble_mic">Начать диктовку</string>
+    <string name="bubble_cancel">Отменить</string>
+    <string name="bubble_done">Готово</string>
+    <string name="bubble_retry">Повторить</string>
+    <string name="bubble_processing">Распознавание…</string>
+
+    <!-- Сообщения -->
+    <string name="toast_copied">Скопировано</string>
+    <string name="toast_too_short">Слишком короткая запись</string>
+    <string name="toast_no_mic">Нет разрешения на микрофон — откройте Quadriceps Flow</string>
+    <string name="toast_empty_result">Речь не распознана</string>
+    <string name="toast_failed_saved">Ошибка распознавания — аудио сохранено в истории</string>
+    <string name="toast_empty_saved">Речь не распознана — аудио сохранено в истории</string>
+    <string name="toast_audio_missing">Аудио этой записи уже удалено</string>
+    <string name="toast_retry_copied">Распознано и скопировано</string>
+
+    <!-- Статус -->
+    <string name="status_ready">Готов к диктовке — поставьте курсор в любое поле и нажмите пузырёк</string>
+    <string name="status_loading_model">Загружаю модель…</string>
+    <string name="status_model_error">Модель не загрузилась</string>
+    <string name="banner_service_title">Включите Quadriceps Flow</string>
+    <string name="banner_service_desc">Пузырёк диктовки появится в любом приложении</string>
+    <string name="banner_mic_title">Доступ к микрофону</string>
+    <string name="banner_mic_desc">Нужен для записи голоса</string>
+    <string name="setup_service_action">Включить</string>
+    <string name="setup_mic_action">Разрешить</string>
+
+    <!-- Тестовое поле -->
+    <string name="try_placeholder">Попробуйте здесь: поставьте курсор и нажмите пузырёк</string>
+
+    <!-- Настройки -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_auto_space">Умные пробелы</string>
+    <string name="settings_auto_space_desc">Добавлять пробел перед вставкой</string>
+    <string name="settings_auto_capitalize">Заглавные буквы</string>
+    <string name="settings_auto_capitalize_desc">В начале предложений</string>
+    <string name="settings_bubble_always">Пузырёк всегда виден</string>
+    <string name="settings_bubble_always_desc">Не только при открытой клавиатуре</string>
+
+    <!-- История -->
+    <string name="history_title">Недавнее</string>
+    <string name="history_empty">Здесь появятся ваши диктовки</string>
+    <string name="history_clear">Очистить</string>
+    <string name="stats_line">Записей: %1$d · слов: %2$d · минут: %3$d</string>
+    <string name="history_meta">%1$s · %2$d с</string>
+    <string name="history_failed">Не распознано</string>
+    <string name="history_copy">Копировать</string>
+    <string name="history_retry">Распознать заново</string>
+    <string name="history_delete">Удалить</string>
+    <string name="history_more">Ещё</string>
+
+    <!-- Ошибки -->
+    <string name="error_mic_busy">Микрофон недоступен</string>
+    <string name="error_recognition">Ошибка распознавания</string>
+</resources>

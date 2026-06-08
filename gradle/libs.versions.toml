@@ -1,0 +1,44 @@
+# Versions verified against official sources on 2026-06-07:
+#  - AGP:        https://developer.android.com/build/releases/gradle-plugin (9.2.x stable; min Gradle 9.4.1, JDK 17+)
+#  - Gradle:     https://services.gradle.org/versions/current -> 9.5.1
+#  - Kotlin:     https://github.com/JetBrains/kotlin/releases -> 2.4.0 (compose plugin ships with Kotlin)
+#  - Compose BOM https://developer.android.com/develop/ui/compose/bom/bom-mapping -> 2026.05.01 (ui 1.11.2, material3 1.4.0)
+#  - androidx:   maven.google.com metadata (stable channel)
+#  - sherpa-onnx https://github.com/k2-fsa/sherpa-onnx/releases -> v1.13.2 (AAR in app/libs, not on Maven Central)
+
+[versions]
+agp = "9.2.1"
+kotlin = "2.4.0"
+coreKtx = "1.19.0"
+activityCompose = "1.13.0"
+composeBom = "2026.05.01"
+lifecycle = "2.10.0"
+savedstate = "1.5.0"
+coroutines = "1.11.0"
+datastore = "1.2.1"
+serializationJson = "1.11.0"
+junit = "4.13.2"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel = { group = "androidx.lifecycle", name = "lifecycle-viewmodel", version.ref = "lifecycle" }
+androidx-savedstate = { group = "androidx.savedstate", name = "savedstate", version.ref = "savedstate" }
+androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+# org.jetbrains.kotlin.android is not needed: AGP 9+ has built-in Kotlin support.
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
