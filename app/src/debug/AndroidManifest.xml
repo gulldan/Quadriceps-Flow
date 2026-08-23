@@ -6,7 +6,7 @@
             android:name=".debug.DebugTranscribeReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.quadricepsflow.voice.DEBUG_TRANSCRIBE" />
+                <action android:name="com.gigaflow.voice.DEBUG_TRANSCRIBE" />
             </intent-filter>
         </receiver>
     </application>

@@ -34,7 +34,7 @@ app/src/main/java/com/quadricepsflow/voice/
 └── data/                   # DataStore (settings, history) + AudioStore (unit-tested)
 ```
 
-> Package id `com.quadricepsflow.voice`, display name "Quadriceps Flow".
+> Package id `com.gigaflow.voice`, display name "Quadriceps Flow".
 
 ## Model
 

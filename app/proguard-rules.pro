@@ -3,9 +3,9 @@
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 
 # kotlinx.serialization: serializable history models.
--keepclassmembers class com.quadricepsflow.voice.data.** {
+-keepclassmembers class com.gigaflow.voice.data.** {
     *** Companion;
 }
--keepclasseswithmembers class com.quadricepsflow.voice.data.** {
+-keepclasseswithmembers class com.gigaflow.voice.data.** {
     kotlinx.serialization.KSerializer serializer(...);
 }

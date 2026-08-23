@@ -5,17 +5,17 @@ plugins {
 }
 
 android {
-    namespace = "com.quadricepsflow.voice"
+    namespace = "com.gigaflow.voice"
     // compileSdk 37 is required by androidx.core 1.19+ (the Android 17 SDK is finalized).
     // targetSdk stays at 36: runtime behavior targets the current stable Android release.
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.quadricepsflow.voice"
+        applicationId = "com.gigaflow.voice"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         // Ship arm64-v8a only (target phone + arm64 emulator). The sherpa-onnx AAR also
         // bundles armeabi-v7a/x86/x86_64 — dropping them saves ~35 MB of APK.
