@@ -60,6 +60,8 @@ The [recognizer](app/src/main/java/com/gigaflow/voice/asr/AsrEngine.kt) looks fo
 
 ## Implementation
 
+Flow sometimes inserted the field’s placeholder text into a dictated message. I [fixed the insertion logic](https://github.com/gulldan/Quadriceps-Flow/commit/6abb045cc97c8cec12a30c9c28f435c62e7ad746) and made Flow release the speech recognizer when idle.
+
 - [Dictation controller](app/src/main/java/com/gigaflow/voice/dictation/DictationController.kt) coordinates recording, recognition, insertion and retries. The NeMo transducer uses 16 kHz audio, 64 features and greedy decoding.
 - [App configuration](app/build.gradle.kts) sets `com.gigaflow.voice`, target SDK 36, `arm64-v8a` and uncompressed ONNX assets. [Build versions](gradle/libs.versions.toml) include AGP 9.2.1, Kotlin 2.4.0 and Compose BOM 2026.05.01. The [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties) uses 9.5.1.
 - One Samsung device took roughly 150–270 ms to recognize a few seconds of audio in the original test. Timing depends on the phone, clip and model state.

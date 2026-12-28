@@ -60,6 +60,8 @@ models/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16/
 
 ## Реализация
 
+Иногда в сообщение вместе с диктовкой попадала подсказка из пустого поля. Я [исправил вставку текста](https://github.com/gulldan/Quadriceps-Flow/commit/6abb045cc97c8cec12a30c9c28f435c62e7ad746) и добавил выгрузку распознавателя при простое.
+
 - [Контроллер диктовки](app/src/main/java/com/gigaflow/voice/dictation/DictationController.kt) управляет записью, распознаванием, вставкой и повторными попытками. Модель NeMo Transducer работает со звуком 16 кГц, 64 признаками и жадным декодированием.
 - В [настройках приложения](app/build.gradle.kts) указаны пакет `com.gigaflow.voice`, целевой SDK 36, архитектура `arm64-v8a` и хранение ONNX без сжатия. В [каталоге версий](gradle/libs.versions.toml) указаны AGP 9.2.1, Kotlin 2.4.0 и Compose BOM 2026.05.01. [Gradle Wrapper](gradle/wrapper/gradle-wrapper.properties) использует 9.5.1.
 - В первоначальном тесте на одном устройстве Samsung распознавание нескольких секунд речи занимало примерно 150–270 мс. Время зависит от телефона, длины записи и состояния модели.
