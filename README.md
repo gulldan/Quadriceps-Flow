@@ -1,8 +1,18 @@
 **English** · [Русский](README.ru.md)
 
-# Quadriceps Flow · offline Russian dictation for Android
+# Quadriceps Flow
 
-Tap a floating button, speak Russian and insert the transcript at the cursor without switching keyboards. [GigaAM v3](https://github.com/salute-developers/GigaAM) runs on the phone through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Recognition starts when recording ends. The app needs no transcription server.
+Dictate a message in Russian without switching keyboards. Tap the floating button, speak, then tap ✓. Flow turns speech into text on your Android phone and inserts it at the cursor, even in airplane mode.
+
+<p align="center">
+<img src="docs/preview/recording.png" width="32%" alt="Floating controls with a three-second recording, cancel and finish buttons">
+<img src="docs/preview/transcript.png" width="32%" alt="Russian transcript in the text field above the keyboard">
+<img src="docs/preview/settings.png" width="32%" alt="Settings for spacing, capitalization and the floating button">
+</p>
+
+*“Let’s meet tomorrow at 10 at the park entrance.” Flow transcribed a synthetic voice sample on an Android emulator. The history contains sample messages.*
+
+[GigaAM v3](https://github.com/salute-developers/GigaAM) runs on the device through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Recognition starts when you finish recording.
 
 ## Try a short dictation
 
@@ -13,8 +23,6 @@ Allow microphone access and enable **Quadriceps Flow — голосовой вв
 | Ready | Focus a text field to open the keyboard. Tap the floating button. The service hides the button for fields Android marks as passwords. |
 | Recording | A waveform and timer appear. Say “открой гит хаб”. Tap ✓ to finish or ✕ to cancel. Recordings are limited to five minutes. |
 | Processing | The model decodes the clip. The [correction dictionary](app/src/main/java/com/gigaflow/voice/dictation/BrandCorrector.kt) maps forms such as `гит хаб` to `GitHub`. Check the text at the cursor before sending it. |
-
-[Overlay states](app/src/main/java/com/gigaflow/voice/ui/overlay/OverlayContent.kt) · [Accessibility service](app/src/main/java/com/gigaflow/voice/overlay/FlowAccessibilityService.kt) · [Permissions](app/src/main/AndroidManifest.xml)
 
 ## Where audio and text go
 
