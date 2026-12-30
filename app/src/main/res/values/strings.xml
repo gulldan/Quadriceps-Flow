@@ -1,63 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Quadriceps Flow</string>
+    <string name="app_name" translatable="false">Quadriceps Flow</string>
+    <string name="privacy_policy_url" translatable="false">https://github.com/gulldan/Quadriceps-Flow/blob/master/PRIVACY.md</string>
 
-    <string name="accessibility_service_label">Quadriceps Flow — голосовой ввод</string>
-    <string name="accessibility_service_description">Quadriceps Flow показывает плавающую кнопку диктовки, когда открыта клавиатура, и вставляет распознанный текст в активное текстовое поле. Распознавание речи (GigaAM v3) выполняется полностью на устройстве — аудио никуда не отправляется. Доступ к содержимому экрана используется только для поиска активного текстового поля.</string>
+    <string name="accessibility_service_label">Quadriceps Flow voice typing</string>
+    <string name="accessibility_service_description">Shows a microphone button when the keyboard opens and inserts your dictation into the active text field. To do this, the service checks which text field is active, whether it is a password field, and reads its text and cursor position. Speech is recognized on this device. The app has no internet access.</string>
 
-    <!-- Пузырь -->
-    <string name="bubble_mic">Начать диктовку</string>
-    <string name="bubble_cancel">Отменить</string>
-    <string name="bubble_done">Готово</string>
-    <string name="bubble_retry">Повторить</string>
-    <string name="bubble_processing">Распознавание…</string>
+    <!-- Google Play requires this disclosure before the accessibility service is enabled. -->
+    <string name="disclosure_title">Allow access through Accessibility?</string>
+    <string name="disclosure_text">Quadriceps Flow uses the AccessibilityService API to show a microphone button over other apps and type your dictation for you.\n\nWhile the service is on, the app accesses:\n\n•\u00A0The active window and text field, to show the button with the keyboard and skip password fields.\n\n•\u00A0The text and cursor position in that field, to insert your words in the right place.\n\nThe app doesn’t save or share this data. It has no internet access.\n\nIf you agree, Android settings open next. Find Quadriceps Flow under installed or downloaded apps and turn it on. You can turn it off there at any time.</string>
+    <string name="disclosure_agree">Agree</string>
+    <string name="disclosure_decline">Not now</string>
 
-    <!-- Сообщения -->
-    <string name="toast_copied">Скопировано</string>
-    <string name="toast_too_short">Слишком короткая запись</string>
-    <string name="toast_no_mic">Нет разрешения на микрофон — откройте Quadriceps Flow</string>
-    <string name="toast_empty_result">Речь не распознана</string>
-    <string name="toast_failed_saved">Ошибка распознавания — аудио сохранено в истории</string>
-    <string name="toast_empty_saved">Речь не распознана — аудио сохранено в истории</string>
-    <string name="toast_audio_missing">Аудио этой записи уже удалено</string>
-    <string name="toast_retry_copied">Распознано и скопировано</string>
+    <!-- Bubble -->
+    <string name="bubble_mic">Start dictation</string>
+    <string name="bubble_cancel">Cancel</string>
+    <string name="bubble_done">Done</string>
+    <string name="bubble_retry">Try again</string>
+    <string name="bubble_processing">Recognizing…</string>
 
-    <!-- Статус -->
-    <string name="status_ready">Готов к диктовке — поставьте курсор в любое поле и нажмите пузырёк</string>
-    <string name="status_loading_model">Загружаю модель…</string>
-    <string name="status_model_error">Модель не загрузилась</string>
-    <string name="banner_service_title">Включите Quadriceps Flow</string>
-    <string name="banner_service_desc">Пузырёк диктовки появится в любом приложении</string>
-    <string name="banner_mic_title">Доступ к микрофону</string>
-    <string name="banner_mic_desc">Нужен для записи голоса</string>
-    <string name="setup_service_action">Включить</string>
-    <string name="setup_mic_action">Разрешить</string>
+    <!-- Messages -->
+    <string name="toast_copied">Copied</string>
+    <string name="toast_too_short">The recording is too short</string>
+    <string name="toast_no_mic">Allow microphone access in Quadriceps Flow</string>
+    <string name="toast_empty_result">No speech recognized</string>
+    <string name="toast_failed_saved">Recognition failed. The audio is saved in history</string>
+    <string name="toast_empty_saved">No speech recognized. The audio is saved in history</string>
+    <string name="toast_audio_missing">The audio for this entry has been deleted</string>
+    <string name="toast_retry_copied">Recognized and copied</string>
 
-    <!-- Тестовое поле -->
-    <string name="try_placeholder">Попробуйте здесь: поставьте курсор и нажмите пузырёк</string>
+    <!-- Status -->
+    <string name="status_ready">Ready to dictate</string>
+    <string name="status_mic_starting">Starting microphone…</string>
+    <string name="status_stopping">Stopping…</string>
+    <string name="status_recording">Recording</string>
+    <string name="status_loading_model">Loading speech model…</string>
+    <string name="status_model_error">The speech model didn’t load</string>
+    <string name="status_model_error_desc">Close a few apps to free up memory</string>
+    <string name="banner_service_title">Turn on voice typing</string>
+    <string name="banner_service_desc">A microphone button will appear in any app when the keyboard opens</string>
+    <string name="banner_mic_title">Allow the microphone</string>
+    <string name="banner_mic_desc">Records only while you dictate. Recordings stay on this device</string>
+    <string name="setup_service_action">Turn on</string>
+    <string name="setup_mic_action">Allow</string>
 
-    <!-- Настройки -->
-    <string name="settings_title">Настройки</string>
-    <string name="settings_auto_space">Умные пробелы</string>
-    <string name="settings_auto_space_desc">Добавлять пробел перед вставкой</string>
-    <string name="settings_auto_capitalize">Заглавные буквы</string>
-    <string name="settings_auto_capitalize_desc">В начале предложений</string>
-    <string name="settings_bubble_always">Пузырёк всегда виден</string>
-    <string name="settings_bubble_always_desc">Не только при открытой клавиатуре</string>
+    <!-- Practice field -->
+    <string name="try_placeholder">Try it here: tap this field, then the microphone button</string>
 
-    <!-- История -->
-    <string name="history_title">Недавнее</string>
-    <string name="history_empty">Здесь появятся ваши диктовки</string>
-    <string name="history_clear">Очистить</string>
-    <string name="stats_line">Записей: %1$d · слов: %2$d · минут: %3$d</string>
-    <string name="history_meta">%1$s · %2$d с</string>
-    <string name="history_failed">Не распознано</string>
-    <string name="history_copy">Копировать</string>
-    <string name="history_retry">Распознать заново</string>
-    <string name="history_delete">Удалить</string>
-    <string name="history_more">Ещё</string>
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_auto_space">Smart spacing</string>
+    <string name="settings_auto_space_desc">Add a space before inserted text when needed</string>
+    <string name="settings_auto_capitalize">Capital letters</string>
+    <string name="settings_auto_capitalize_desc">Start each sentence with a capital letter</string>
+    <string name="settings_bubble_always">Always show the microphone button</string>
+    <string name="settings_bubble_always_desc">Even when the keyboard is closed</string>
+    <string name="settings_privacy">Privacy policy</string>
 
-    <!-- Ошибки -->
-    <string name="error_mic_busy">Микрофон недоступен</string>
-    <string name="error_recognition">Ошибка распознавания</string>
+    <!-- History -->
+    <string name="history_title">Recent</string>
+    <string name="history_empty">Your dictations will appear here</string>
+    <string name="history_clear">Clear</string>
+    <string name="history_clear_title">Clear history?</string>
+    <plurals name="history_clear_details">
+        <item quantity="one">%1$d entry and its saved audio will be deleted.</item>
+        <item quantity="other">%1$d entries and their saved audio will be deleted.</item>
+    </plurals>
+    <string name="stats_line">All time · dictations: %1$d · words: %2$d · minutes: %3$d</string>
+    <string name="history_just_now">Just now</string>
+    <string name="history_meta">%1$s · %2$d s</string>
+    <string name="history_failed">Not recognized</string>
+    <string name="history_copy">Copy</string>
+    <string name="history_retry">Recognize again</string>
+    <string name="history_delete">Delete</string>
+    <string name="history_more">More</string>
+
+    <!-- Errors -->
+    <string name="error_mic_busy">Microphone unavailable</string>
+    <string name="error_recognition">Recognition failed</string>
 </resources>

@@ -4,6 +4,7 @@
         <!-- Debug only: transcribe a WAV via adb broadcast for e2e checks. -->
         <receiver
             android:name=".debug.DebugTranscribeReceiver"
+            android:permission="android.permission.DUMP"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.gigaflow.voice.DEBUG_TRANSCRIBE" />

@@ -11,7 +11,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 // Violet is an accent only (bubble, actions). Backgrounds stay clean, no surfaces behind.
-val FlowViolet = Color(0xFF6D5EF6)
 val FlowVioletLight = Color(0xFF8B7FFF)
 val FlowVioletDeep = Color(0xFF5240E8)
 val FlowAmber = Color(0xFFFFB94E)
@@ -23,7 +22,7 @@ val BubbleSurface = Color(0xF2F4F4F7)
 val BubbleOnSurface = Color(0xFF36363C)
 
 private val LightColors = lightColorScheme(
-    primary = FlowViolet,
+    primary = FlowVioletDeep,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFEAE6FF),
     onPrimaryContainer = Color(0xFF241A6E),
@@ -33,7 +32,7 @@ private val LightColors = lightColorScheme(
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF1A1922),
     surfaceVariant = Color(0xFFF4F2FA),
-    onSurfaceVariant = Color(0xFF787486),
+    onSurfaceVariant = Color(0xFF686476),
     surfaceContainerHigh = Color(0xFFF6F4FB),
     surfaceContainerHighest = Color(0xFFF0EDF8),
     outlineVariant = Color(0xFFE8E5F0),

@@ -4,6 +4,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Stores dictation audio as WAV (16-bit PCM mono) so it can be transcribed again
@@ -23,7 +25,7 @@ class AudioStore(
         val file = File(dir, "$timestampMs.wav")
 
         val dataSize = samples.size * 2
-        val buffer = ByteBuffer.allocate(WAV_HEADER_SIZE + dataSize)
+        val buffer = ByteBuffer.allocate(DEFAULT_BUFFER_SIZE)
             .order(ByteOrder.LITTLE_ENDIAN)
 
         buffer.put("RIFF".toByteArray(Charsets.US_ASCII))
@@ -39,22 +41,28 @@ class AudioStore(
         buffer.putShort(16) // bits per sample
         buffer.put("data".toByteArray(Charsets.US_ASCII))
         buffer.putInt(dataSize)
-        for (s in samples) {
-            val v = (s.coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt()
-            buffer.putShort(v.toShort())
+        val pending = File.createTempFile("recording-", ".tmp", dir)
+        try {
+            FileOutputStream(pending).use { out ->
+                for (sample in samples) {
+                    if (buffer.remaining() < Short.SIZE_BYTES) {
+                        out.write(buffer.array(), 0, buffer.position())
+                        buffer.clear()
+                    }
+                    buffer.putShort((sample.coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort())
+                }
+                out.write(buffer.array(), 0, buffer.position())
+            }
+            Files.move(pending.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            pending.delete()
         }
-
-        FileOutputStream(file).use { it.write(buffer.array()) }
         trim()
         return file
     }
 
     fun delete(path: String?) {
         if (path != null) File(path).delete()
-    }
-
-    fun deleteAll() {
-        dir.listFiles()?.forEach { it.delete() }
     }
 
     /** Deletes the oldest recordings beyond the limit (filenames are timestamps). */
@@ -67,6 +75,5 @@ class AudioStore(
 
     companion object {
         const val DEFAULT_MAX_FILES = 20
-        private const val WAV_HEADER_SIZE = 44
     }
 }

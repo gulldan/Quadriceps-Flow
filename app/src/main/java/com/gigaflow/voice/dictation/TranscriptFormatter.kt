@@ -4,9 +4,7 @@ package com.gigaflow.voice.dictation
  * Pure logic for preparing recognized text before inserting it into an input field.
  * No Android dependencies — covered by unit tests (TranscriptFormatterTest).
  *
- * GigaAM v3 emits lowercase text with punctuation (".", ",", "?", "!", "—", etc.),
- * so sentence beginnings are optionally capitalized. No other "correction" of the
- * model output is performed.
+ * Capitalization respects sentence boundaries in the transcript and the active field.
  */
 object TranscriptFormatter {
 

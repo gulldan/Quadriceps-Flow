@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_label">Quadriceps Flow: голосовой ввод</string>
+    <string name="accessibility_service_description">Показывает кнопку микрофона, когда открыта клавиатура, и вставляет диктовку в активное текстовое поле. Для этого служба определяет активное поле, проверяет, не поле ли это для пароля, и читает его текст и позицию курсора. Речь распознаётся на этом устройстве. У приложения нет доступа в интернет.</string>
+
+    <string name="disclosure_title">Разрешить доступ через специальные возможности?</string>
+    <string name="disclosure_text">Quadriceps Flow использует AccessibilityService API, чтобы показывать кнопку микрофона поверх других приложений и вводить за вас продиктованный текст.\n\nПока служба включена, приложение получает доступ:\n\n•\u00A0К активному окну и текстовому полю, чтобы показывать кнопку вместе с клавиатурой и пропускать поля для паролей.\n\n•\u00A0К тексту и позиции курсора в этом поле, чтобы вставить слова в нужное место.\n\nПриложение не сохраняет и никому не передаёт эти данные. Доступа в интернет у него нет.\n\nЕсли вы согласитесь, откроются настройки Android. Найдите Quadriceps Flow среди установленных или скачанных приложений и включите службу. Там же её можно выключить в любой момент.</string>
+    <string name="disclosure_agree">Согласиться</string>
+    <string name="disclosure_decline">Не сейчас</string>
+
+    <string name="bubble_mic">Начать диктовку</string>
+    <string name="bubble_cancel">Отменить</string>
+    <string name="bubble_done">Готово</string>
+    <string name="bubble_retry">Повторить</string>
+    <string name="bubble_processing">Распознавание…</string>
+
+    <string name="toast_copied">Скопировано</string>
+    <string name="toast_too_short">Слишком короткая запись</string>
+    <string name="toast_no_mic">Разрешите доступ к микрофону в Quadriceps Flow</string>
+    <string name="toast_empty_result">Речь не распознана</string>
+    <string name="toast_failed_saved">Ошибка распознавания. Аудио сохранено в истории</string>
+    <string name="toast_empty_saved">Речь не распознана. Аудио сохранено в истории</string>
+    <string name="toast_audio_missing">Аудио этой записи уже удалено</string>
+    <string name="toast_retry_copied">Распознано и скопировано</string>
+
+    <string name="status_ready">Готов к диктовке</string>
+    <string name="status_mic_starting">Включение микрофона…</string>
+    <string name="status_stopping">Остановка записи…</string>
+    <string name="status_recording">Идёт запись</string>
+    <string name="status_loading_model">Загрузка модели…</string>
+    <string name="status_model_error">Модель не загрузилась</string>
+    <string name="status_model_error_desc">Закройте несколько приложений, чтобы освободить память</string>
+    <string name="banner_service_title">Включите голосовой ввод</string>
+    <string name="banner_service_desc">Кнопка микрофона появится в любом приложении вместе с клавиатурой</string>
+    <string name="banner_mic_title">Разрешите микрофон</string>
+    <string name="banner_mic_desc">Запись идёт только во время диктовки и остаётся на устройстве</string>
+    <string name="setup_service_action">Включить</string>
+    <string name="setup_mic_action">Разрешить</string>
+
+    <string name="try_placeholder">Попробуйте здесь: коснитесь поля, затем кнопки микрофона</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_auto_space">Умные пробелы</string>
+    <string name="settings_auto_space_desc">Добавлять пробел перед вставкой, если он нужен</string>
+    <string name="settings_auto_capitalize">Заглавные буквы</string>
+    <string name="settings_auto_capitalize_desc">Начинать каждое предложение с заглавной</string>
+    <string name="settings_bubble_always">Всегда показывать кнопку микрофона</string>
+    <string name="settings_bubble_always_desc">Даже когда клавиатура закрыта</string>
+    <string name="settings_privacy">Политика конфиденциальности</string>
+
+    <string name="history_title">Недавнее</string>
+    <string name="history_empty">Здесь появятся ваши диктовки</string>
+    <string name="history_clear">Очистить</string>
+    <string name="history_clear_title">Очистить историю?</string>
+    <plurals name="history_clear_details">
+        <item quantity="one">Будет удалена %1$d запись вместе с аудио.</item>
+        <item quantity="few">Будут удалены %1$d записи вместе с аудио.</item>
+        <item quantity="many">Будет удалено %1$d записей вместе с аудио.</item>
+        <item quantity="other">Будут удалены %1$d записи вместе с аудио.</item>
+    </plurals>
+    <string name="stats_line">За всё время · записей: %1$d · слов: %2$d · минут: %3$d</string>
+    <string name="history_just_now">Только что</string>
+    <string name="history_meta">%1$s · %2$d с</string>
+    <string name="history_failed">Не распознано</string>
+    <string name="history_copy">Копировать</string>
+    <string name="history_retry">Распознать заново</string>
+    <string name="history_delete">Удалить</string>
+    <string name="history_more">Ещё</string>
+
+    <string name="error_mic_busy">Микрофон недоступен</string>
+    <string name="error_recognition">Ошибка распознавания</string>
+</resources>

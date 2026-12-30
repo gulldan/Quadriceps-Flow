@@ -1,13 +1,20 @@
 package com.gigaflow.voice.dictation
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 class BrandCorrectorTest {
 
     @Test
     fun `single-word brand is restored`() {
         assertEquals("Скачай Telegram", BrandCorrector.correct("Скачай телеграм"))
+    }
+
+    @Test
+    fun `brand written in two alphabets is restored`() {
+        assertEquals("Напиши в Telegram.", BrandCorrector.correct("Напиши в Teleграм."))
+        assertEquals("Открой GitHub", BrandCorrector.correct("Открой GitHаб"))
+        assertEquals("USB-кабель и IT-отдел, smartфон", BrandCorrector.correct("USB-кабель и IT-отдел, smartфон"))
     }
 
     @Test

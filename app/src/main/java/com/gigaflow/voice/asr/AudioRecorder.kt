@@ -5,128 +5,117 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * Microphone capture: 16 kHz, mono, PCM16 — exactly the GigaAM input format.
- * The whole recording is buffered in memory (no streaming recognition is used);
- * 5 minutes is about 9.6 MB, and DictationController enforces the duration limit.
- */
-class AudioRecorder {
+/** A capture owns one AudioRecord until its reader has stopped and the microphone is released. */
+internal class AudioRecorder(private val io: CoroutineDispatcher = Dispatchers.IO) {
+    private val level = MutableStateFlow(0f)
+    val amplitude: StateFlow<Float> = level
 
-    /** Loudness envelope 0..1 for drawing the waveform (updated roughly every 50 ms). */
-    private val _amplitude = MutableStateFlow(0f)
-    val amplitude: StateFlow<Float> = _amplitude
-
-    private val recording = AtomicBoolean(false)
-    private var record: AudioRecord? = null
-    private var readThread: Thread? = null
-    private val chunks = ArrayList<ShortArray>()
-
-    val isRecording: Boolean get() = recording.get()
-
-    /** @return false if the microphone could not be acquired (e.g. permission missing). */
+    /** Returns PCM for an accepted recording and discards cancelled PCM without converting it. */
     @SuppressLint("MissingPermission")
-    fun start(): Boolean {
-        if (!recording.compareAndSet(false, true)) return true
-
-        val minBuffer = AudioRecord.getMinBufferSize(
-            AsrEngine.SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        val rec = try {
-            AudioRecord.Builder()
-                .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(AsrEngine.SAMPLE_RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-                        .build(),
-                )
-                .setBufferSizeInBytes(maxOf(minBuffer * 4, AsrEngine.SAMPLE_RATE)) // >= 0.5 s
-                .build()
-        } catch (t: Throwable) {
-            Log.e(TAG, "AudioRecord init failed", t)
-            recording.set(false)
-            return false
-        }
-
-        if (rec.state != AudioRecord.STATE_INITIALIZED) {
-            rec.release()
-            recording.set(false)
-            return false
-        }
-
-        synchronized(chunks) { chunks.clear() }
-        record = rec
-        rec.startRecording()
-        if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-            Log.e(TAG, "startRecording failed (mic busy?)")
-            rec.release()
-            record = null
-            recording.set(false)
-            return false
-        }
-
-        readThread = Thread({ readLoop(rec) }, "quadriceps-audio").also { it.start() }
-        return true
-    }
-
-    private fun readLoop(rec: AudioRecord) {
-        val buf = ShortArray(CHUNK_SAMPLES)
-        while (recording.get()) {
-            val n = rec.read(buf, 0, buf.size)
-            if (n <= 0) continue
-            synchronized(chunks) { chunks.add(buf.copyOf(n)) }
-
-            // Chunk RMS -> level 0..1 (with slight gain so speech is visible).
-            var sum = 0.0
-            for (i in 0 until n) {
-                val v = buf[i] / 32768.0
-                sum += v * v
+    suspend fun capture(
+        keepAudio: Deferred<Boolean>,
+        maxDurationMs: Long,
+        onStarted: suspend () -> Unit,
+    ): FloatArray? = withContext(io) {
+        if (keepAudio.isCompleted) return@withContext null
+        val minBuffer = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val mic = AudioRecord.Builder()
+            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build(),
+            )
+            .setBufferSizeInBytes(maxOf(minBuffer * 4, RATE))
+            .build()
+        val chunks = try {
+            check(mic.state == AudioRecord.STATE_INITIALIZED)
+            if (keepAudio.isCompleted) return@withContext null
+            mic.startRecording()
+            check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+            onStarted()
+            readPcm(
+                keepAudio, maxDurationMs,
+                read = { buffer, count -> mic.read(buffer, 0, count) },
+                onLevel = { level.value = it },
+                stop = {
+                    try {
+                        mic.stop()
+                    } catch (e: IllegalStateException) {
+                        Log.w("AudioRecorder", "Microphone already stopped", e)
+                    }
+                },
+            )
+        } finally {
+            try {
+                mic.release()
+            } finally {
+                level.value = 0f
             }
-            val rms = sqrt(sum / n).toFloat()
-            _amplitude.value = min(1f, rms * 14f)
+        }
+        if (chunks == null) return@withContext null
+        val samples = FloatArray(chunks.sumOf { it.size })
+        var offset = 0
+        for (chunk in chunks) for (sample in chunk) samples[offset++] = sample / 32768f
+        samples
+    }
+}
+
+private const val RATE = AsrEngine.SAMPLE_RATE
+
+/** Stop the hardware before joining its blocking reader. Cancelling discards the PCM chunks. */
+internal suspend fun readPcm(
+    keepAudio: Deferred<Boolean>,
+    maxDurationMs: Long,
+    read: (ShortArray, Int) -> Int,
+    onLevel: (Float) -> Unit,
+    stop: () -> Unit,
+): List<ShortArray>? = coroutineScope {
+    val chunks = ArrayList<ShortArray>()
+    val reader = async {
+        val limit = (maxDurationMs * RATE / 1000).toInt()
+        val buffer = ShortArray(RATE / 20)
+        var size = 0
+        while (isActive && size < limit) {
+            val count = read(buffer, min(buffer.size, limit - size))
+            if (count <= 0 && !isActive) break
+            check(count > 0) { "AudioRecord.read returned $count" }
+            chunks.add(buffer.copyOf(count))
+            size += count
+            var sum = 0.0
+            for (i in 0 until count) {
+                val sample = buffer[i] / 32768.0
+                sum += sample * sample
+            }
+            onLevel(min(1f, sqrt(sum / count).toFloat() * 14f))
         }
     }
-
-    /** Stops recording and returns the whole recording as float32 [-1;1]. */
-    suspend fun stop(): FloatArray = withContext(Dispatchers.IO) {
-        recording.set(false)
-        readThread?.join(1_000)
-        readThread = null
-        record?.run {
-            runCatching { stop() }
-            release()
-        }
-        record = null
-        _amplitude.value = 0f
-
-        val parts = synchronized(chunks) { chunks.toList().also { chunks.clear() } }
-        val total = parts.sumOf { it.size }
-        val out = FloatArray(total)
-        var pos = 0
-        for (part in parts) {
-            for (s in part) out[pos++] = s / 32768f
-        }
-        out
-    }
-
-    /** Stops recording and discards what was captured. */
-    suspend fun cancel() {
+    val keep = try {
+        withTimeoutOrNull(maxDurationMs) {
+            select {
+                keepAudio.onAwait { it }
+                reader.onAwait { true }
+            }
+        } ?: true
+    } finally {
+        reader.cancel()
         stop()
     }
-
-    companion object {
-        private const val TAG = "AudioRecorder"
-        private const val CHUNK_SAMPLES = 800 // 50 ms at 16 kHz
-    }
+    if (keep) chunks else null
 }

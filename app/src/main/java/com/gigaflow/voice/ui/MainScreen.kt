@@ -1,15 +1,9 @@
 package com.gigaflow.voice.ui
 
-import android.Manifest
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.provider.Settings
 import android.text.format.DateUtils
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,17 +16,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,24 +50,26 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gigaflow.voice.R
 import com.gigaflow.voice.asr.AsrEngine
@@ -73,17 +78,17 @@ import com.gigaflow.voice.data.DictationStats
 import com.gigaflow.voice.data.HistoryStore
 import com.gigaflow.voice.data.SettingsStore
 import com.gigaflow.voice.data.Settings as FlowSettings
+import com.gigaflow.voice.dictation.DictationState
 import com.gigaflow.voice.dictation.DictationController
 import com.gigaflow.voice.overlay.FlowAccessibilityService
 import com.gigaflow.voice.overlay.TextInserter
 import com.gigaflow.voice.ui.theme.FlowGreen
 import java.io.File
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * Main screen: a one-line status, a scratch field to try dictation, and recent dictations.
- * No onboarding — if something is missing, a single gentle banner with one action appears.
+ * If something is missing, a single banner with one action appears.
  * Settings live behind the ⚙ icon in a bottom sheet.
  */
 @Composable
@@ -92,52 +97,32 @@ fun MainScreen(
     settingsStore: SettingsStore,
     historyStore: HistoryStore,
     controller: DictationController,
-    requestMicOnStart: Boolean,
+    micGranted: Boolean,
+    onRequestMic: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var micGranted by remember { mutableStateOf(context.hasMicPermission()) }
-    var serviceEnabled by remember { mutableStateOf(isServiceAlive(context)) }
+    val serviceEnabled by FlowAccessibilityService.connected.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
-
-    val micLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted -> micGranted = granted }
-
-    LifecycleResumeEffect(Unit) {
-        micGranted = context.hasMicPermission()
-        serviceEnabled = isServiceAlive(context)
-        onPauseOrDispose { }
-    }
-
-    // The service is enabled in system settings — poll gently until it appears.
-    LaunchedEffect(serviceEnabled) {
-        while (!serviceEnabled) {
-            delay(1_500)
-            serviceEnabled = isServiceAlive(context)
-        }
-    }
-
-    LaunchedEffect(requestMicOnStart) {
-        if (requestMicOnStart && !context.hasMicPermission()) {
-            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
+    var showDisclosure by rememberSaveable { mutableStateOf(false) }
+    var pendingDeletion by rememberSaveable { mutableStateOf<LongArray?>(null) }
+    val dictation by controller.state.collectAsStateWithLifecycle()
     val engineState by engine.state.collectAsStateWithLifecycle()
-    val settings by settingsStore.settings.collectAsStateWithLifecycle(FlowSettings())
+    val settings by settingsStore.settings.collectAsStateWithLifecycle(null)
     val entries by historyStore.entries.collectAsStateWithLifecycle(emptyList())
     val stats by historyStore.stats.collectAsStateWithLifecycle(DictationStats())
     val retranscribing by controller.retranscribing.collectAsStateWithLifecycle()
 
-    var testText by rememberSaveable { mutableStateOf("") }
+    val testField = rememberTextFieldState()
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding(),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 40.dp),
         ) {
             item {
@@ -159,24 +144,22 @@ fun MainScreen(
             }
 
             item {
+                // Until the settings load it is unknown whether the disclosure was accepted.
+                val consent = settings?.accessibilityConsent ?: return@item
                 StatusArea(
-                    serviceEnabled = serviceEnabled,
+                    serviceReady = serviceEnabled && consent,
                     micGranted = micGranted,
                     engineState = engineState,
-                    onEnableService = {
-                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    },
-                    onRequestMic = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                    dictation = dictation,
+                    onEnableService = { showDisclosure = true },
+                    onRequestMic = onRequestMic,
                     onRetryModel = { engine.preload() },
                 )
                 Spacer(Modifier.height(24.dp))
             }
 
             item {
-                TryField(
-                    value = testText,
-                    onValueChange = { testText = it },
-                )
+                TryField(testField)
                 Spacer(Modifier.height(32.dp))
             }
 
@@ -191,7 +174,7 @@ fun MainScreen(
                     )
                     Spacer(Modifier.weight(1f))
                     if (entries.isNotEmpty()) {
-                        TextButton(onClick = { controller.clearHistory() }) {
+                        TextButton(onClick = { pendingDeletion = entries.map { it.timestampMs }.toLongArray() }) {
                             Text(
                                 text = stringResource(R.string.history_clear),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -205,7 +188,7 @@ fun MainScreen(
                             R.string.stats_line,
                             stats.totalDictations,
                             stats.totalWords,
-                            stats.totalDurationMs / 60_000,
+                            (stats.totalDurationMs + 59_999) / 60_000,
                         ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -241,9 +224,36 @@ fun MainScreen(
         }
     }
 
-    if (showSettings) {
+    pendingDeletion?.let { ids ->
+        AlertDialog(
+            onDismissRequest = { pendingDeletion = null },
+            title = { Text(stringResource(R.string.history_clear_title)) },
+            text = { Text(pluralStringResource(R.plurals.history_clear_details, ids.size, ids.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeletion = null
+                    controller.deleteEntries(ids.toSet())
+                }) { Text(stringResource(R.string.history_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeletion = null }) { Text(stringResource(R.string.bubble_cancel)) }
+            },
+        )
+    }
+    if (showDisclosure) {
+        AccessibilityDisclosure(
+            onDismiss = { showDisclosure = false },
+            onAgree = {
+                showDisclosure = false
+                scope.launch { settingsStore.acceptAccessibilityDisclosure() }
+                if (!serviceEnabled) context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            },
+        )
+    }
+    val loadedSettings = settings
+    if (showSettings && loadedSettings != null) {
         SettingsSheet(
-            settings = settings,
+            settings = loadedSettings,
             onDismiss = { showSettings = false },
             onAutoSpace = { scope.launch { settingsStore.setAutoSpace(it) } },
             onAutoCapitalize = { scope.launch { settingsStore.setAutoCapitalize(it) } },
@@ -253,22 +263,48 @@ fun MainScreen(
 }
 
 /**
+ * Google Play requires a separate disclosure with an explicit choice before an app uses
+ * the AccessibilityService API. Closing the dialog any other way does not count as consent.
+ */
+@Composable
+private fun AccessibilityDisclosure(onDismiss: () -> Unit, onAgree: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.disclosure_title)) },
+        text = {
+            Text(
+                text = stringResource(R.string.disclosure_text),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = { TextButton(onClick = onAgree) { Text(stringResource(R.string.disclosure_agree)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.disclosure_decline)) } },
+    )
+}
+
+/**
  * A single status area: all good → a quiet "ready" line; something missing →
  * one banner with one action (the service takes priority over the mic); model loading → a spinner.
  */
 @Composable
 private fun StatusArea(
-    serviceEnabled: Boolean,
+    serviceReady: Boolean,
     micGranted: Boolean,
     engineState: AsrEngine.State,
+    dictation: DictationState,
     onEnableService: () -> Unit,
     onRequestMic: () -> Unit,
     onRetryModel: () -> Unit,
 ) {
     AnimatedContent(
         targetState = when {
-            !serviceEnabled -> StatusKind.NEED_SERVICE
+            !serviceReady -> StatusKind.NEED_SERVICE
             !micGranted -> StatusKind.NEED_MIC
+            dictation is DictationState.Recording -> StatusKind.RECORDING
+            dictation == DictationState.Starting -> StatusKind.STARTING
+            dictation == DictationState.Stopping -> StatusKind.STOPPING
+            dictation == DictationState.Processing -> StatusKind.PROCESSING
+            dictation is DictationState.Error -> StatusKind.CAPTURE_ERROR
             engineState is AsrEngine.State.Error -> StatusKind.MODEL_ERROR
             engineState is AsrEngine.State.Loading -> StatusKind.MODEL_LOADING
             else -> StatusKind.READY
@@ -277,7 +313,7 @@ private fun StatusArea(
         label = "status",
     ) { kind ->
         when (kind) {
-            StatusKind.READY -> Row(verticalAlignment = Alignment.CenterVertically) {
+            StatusKind.READY, StatusKind.RECORDING -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
                         .size(8.dp)
@@ -285,20 +321,27 @@ private fun StatusArea(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = stringResource(R.string.status_ready),
+                    text = stringResource(if (kind == StatusKind.RECORDING) R.string.status_recording else R.string.status_ready),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            StatusKind.MODEL_LOADING -> Row(verticalAlignment = Alignment.CenterVertically) {
+            StatusKind.CAPTURE_ERROR -> Text((dictation as? DictationState.Error)?.message.orEmpty())
+
+            StatusKind.STARTING, StatusKind.STOPPING, StatusKind.PROCESSING, StatusKind.MODEL_LOADING -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(14.dp),
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = stringResource(R.string.status_loading_model),
+                    text = stringResource(when (kind) {
+                        StatusKind.STARTING -> R.string.status_mic_starting
+                        StatusKind.STOPPING -> R.string.status_stopping
+                        StatusKind.PROCESSING -> R.string.bubble_processing
+                        else -> R.string.status_loading_model
+                    }),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -306,7 +349,7 @@ private fun StatusArea(
 
             StatusKind.MODEL_ERROR -> ActionBanner(
                 title = stringResource(R.string.status_model_error),
-                description = (engineState as? AsrEngine.State.Error)?.message.orEmpty(),
+                description = stringResource(R.string.status_model_error_desc),
                 actionLabel = stringResource(R.string.bubble_retry),
                 onAction = onRetryModel,
             )
@@ -328,7 +371,7 @@ private fun StatusArea(
     }
 }
 
-private enum class StatusKind { READY, MODEL_LOADING, MODEL_ERROR, NEED_SERVICE, NEED_MIC }
+private enum class StatusKind { READY, STARTING, RECORDING, STOPPING, PROCESSING, CAPTURE_ERROR, MODEL_LOADING, MODEL_ERROR, NEED_SERVICE, NEED_MIC }
 
 @Composable
 private fun ActionBanner(
@@ -362,7 +405,7 @@ private fun ActionBanner(
 
 /** A large, calm, borderless field — like a blank note. */
 @Composable
-private fun TryField(value: String, onValueChange: (String) -> Unit) {
+private fun TryField(state: TextFieldState) {
     val textStyle = MaterialTheme.typography.bodyLarge.copy(
         color = MaterialTheme.colorScheme.onSurface,
     )
@@ -376,14 +419,13 @@ private fun TryField(value: String, onValueChange: (String) -> Unit) {
             .padding(20.dp),
     ) {
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            state = state,
             textStyle = textStyle,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            minLines = 4,
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4),
             modifier = Modifier.fillMaxWidth(),
-            decorationBox = { inner ->
-                if (value.isEmpty()) {
+            decorator = { inner ->
+                if (state.text.isEmpty()) {
                     Text(
                         text = stringResource(R.string.try_placeholder),
                         style = textStyle,
@@ -434,14 +476,15 @@ private fun HistoryItem(
             )
         }
         Spacer(Modifier.height(2.dp))
+        val now = System.currentTimeMillis()
         Text(
             text = stringResource(
                 R.string.history_meta,
-                DateUtils.getRelativeTimeSpanString(
-                    entry.timestampMs,
-                    System.currentTimeMillis(),
-                    DateUtils.MINUTE_IN_MILLIS,
-                ),
+                if (now - entry.timestampMs < DateUtils.MINUTE_IN_MILLIS) {
+                    stringResource(R.string.history_just_now)
+                } else {
+                    DateUtils.getRelativeTimeSpanString(entry.timestampMs, now, DateUtils.MINUTE_IN_MILLIS)
+                },
                 entry.durationMs / 1000,
             ),
             style = MaterialTheme.typography.labelMedium,
@@ -469,7 +512,7 @@ private fun HistoryItem(
             }
             Spacer(Modifier.weight(1f))
             Box {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { menuOpen = true }) {
                     Icon(
                         painter = painterResource(R.drawable.ic_more_vert),
                         contentDescription = stringResource(R.string.history_more),
@@ -536,13 +579,14 @@ private fun ActionChip(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(50))
             .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                MaterialTheme.colorScheme.surfaceContainerHighest.copy(
                     alpha = if (emphasized) 0.9f else 0.7f,
                 ),
-                shape = RoundedCornerShape(50),
             )
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Icon(
@@ -597,6 +641,17 @@ private fun SettingsSheet(
                 checked = settings.bubbleAlwaysVisible,
                 onChecked = onBubbleAlways,
             )
+            val uriHandler = LocalUriHandler.current
+            val privacyPolicy = stringResource(R.string.privacy_policy_url)
+            Text(
+                text = stringResource(R.string.settings_privacy),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { uriHandler.openUri(privacyPolicy) }
+                    .padding(vertical = 14.dp),
+            )
         }
     }
 }
@@ -610,9 +665,11 @@ private fun SwitchRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = 8.dp),
+        modifier = Modifier
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChecked)
+            .padding(vertical = 8.dp),
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(
                 text = description,
@@ -620,27 +677,6 @@ private fun SwitchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = onChecked)
-    }
-}
-
-private fun Context.hasMicPermission(): Boolean =
-    ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-        PackageManager.PERMISSION_GRANTED
-
-/**
- * Live service status: actually bound (instance) or enabled in settings
- * (the instance appears with a small delay after being enabled).
- */
-private fun isServiceAlive(context: Context): Boolean {
-    if (FlowAccessibilityService.instance != null) return true
-    val component = ComponentName(context, FlowAccessibilityService::class.java)
-    val enabled = Settings.Secure.getString(
-        context.contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-    ) ?: return false
-    return enabled.split(':').any {
-        it.equals(component.flattenToString(), ignoreCase = true) ||
-            it.equals(component.flattenToShortString(), ignoreCase = true)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

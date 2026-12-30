@@ -1,39 +1,51 @@
 package com.gigaflow.voice.data
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+// Without a handler, a damaged file would crash the app on every start.
+private val Context.settingsDataStore by preferencesDataStore(
+    name = "settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 data class Settings(
+    /** The user accepted the in-app disclosure about the accessibility service. */
+    val accessibilityConsent: Boolean = false,
     /** Add a space before the inserted text when the field is not empty. */
     val autoSpace: Boolean = true,
-    /** Capitalize the first letter at the start of text / after .!? (the model outputs lowercase). */
+    /** Capitalize the first letter at the start of text / after .!?. */
     val autoCapitalize: Boolean = true,
     /** Show the bubble at all times, not only when the keyboard is open. */
     val bubbleAlwaysVisible: Boolean = false,
     /** Bubble docked to the right edge (false — to the left). */
     val bubbleOnRight: Boolean = true,
     /** Vertical bubble position as a fraction of the screen height. */
-    val bubbleYFraction: Float = 0.55f,
+    val bubbleYFraction: Float = 0.45f,
 )
 
 class SettingsStore(private val context: Context) {
 
     val settings: Flow<Settings> = context.settingsDataStore.data.map { p ->
         Settings(
+            accessibilityConsent = p[ACCESSIBILITY_CONSENT] ?: false,
             autoSpace = p[AUTO_SPACE] ?: true,
             autoCapitalize = p[AUTO_CAPITALIZE] ?: true,
             bubbleAlwaysVisible = p[BUBBLE_ALWAYS] ?: false,
             bubbleOnRight = p[BUBBLE_RIGHT] ?: true,
-            bubbleYFraction = p[BUBBLE_Y] ?: 0.55f,
+            bubbleYFraction = p[BUBBLE_Y] ?: 0.45f,
         )
     }
+
+    suspend fun acceptAccessibilityDisclosure() =
+        context.settingsDataStore.edit { it[ACCESSIBILITY_CONSENT] = true }
 
     suspend fun setAutoSpace(value: Boolean) =
         context.settingsDataStore.edit { it[AUTO_SPACE] = value }
@@ -51,6 +63,7 @@ class SettingsStore(private val context: Context) {
         }
 
     private companion object {
+        val ACCESSIBILITY_CONSENT = booleanPreferencesKey("accessibility_consent")
         val AUTO_SPACE = booleanPreferencesKey("auto_space")
         val AUTO_CAPITALIZE = booleanPreferencesKey("auto_capitalize")
         val BUBBLE_ALWAYS = booleanPreferencesKey("bubble_always_visible")

@@ -18,13 +18,12 @@ import com.gigaflow.voice.data.HistoryStore
 import com.gigaflow.voice.data.SettingsStore
 import com.gigaflow.voice.overlay.FlowAccessibilityService
 import com.gigaflow.voice.overlay.TextInserter
-import com.k2fsa.sherpa.onnx.WaveReader
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -35,13 +34,16 @@ import kotlinx.coroutines.withContext
 sealed interface DictationState {
     data object Idle : DictationState
 
+    data object Starting : DictationState
+    data object Stopping : DictationState
+
     /** Recording in progress; [startedAtMs] is SystemClock.elapsedRealtime() at start. */
     data class Recording(val startedAtMs: Long) : DictationState
 
     data object Processing : DictationState
 
     /** Recording error (mic busy, etc.) — dismissed with the close button. */
-    data class Error(val message: String, val canRetry: Boolean = false) : DictationState
+    data class Error(val message: String) : DictationState
 }
 
 /**
@@ -72,17 +74,8 @@ class DictationController(
     private val _retranscribing = MutableStateFlow<Set<Long>>(emptySet())
     val retranscribing: StateFlow<Set<Long>> = _retranscribing
 
-    private var maxDurationJob: Job? = null
-
-    /** Bubble tap: start recording or finish the current one. */
-    fun toggle() {
-        when (_state.value) {
-            is DictationState.Idle -> start()
-            is DictationState.Recording -> finish()
-            is DictationState.Error -> cancel()
-            is DictationState.Processing -> Unit
-        }
-    }
+    private var captureEnd: CompletableDeferred<Boolean>? = null
+    private var insertWhenReady = false
 
     fun start() {
         if (_state.value !is DictationState.Idle) return
@@ -99,51 +92,67 @@ class DictationController(
             return
         }
 
-        // Warm up the model in parallel with recording: it is usually ready by the time "✓" is tapped.
+        val end = CompletableDeferred<Boolean>()
+        captureEnd = end
+        insertWhenReady = true
+        _state.value = DictationState.Starting
         engine.preloadForRecording()
-
-        // Show the recording pill immediately. Microphone init (AudioRecord.build +
-        // startRecording, audio-HAL warm-up) and the start tone run on a background thread:
-        // on the main thread they blocked a frame and the pill animated in with stutters.
-        _state.value = DictationState.Recording(SystemClock.elapsedRealtime())
-        maxDurationJob = scope.launch {
-            delay(MAX_DURATION_MS)
-            finish()
-        }
         scope.launch {
-            val started = withContext(Dispatchers.IO) { recorder.start() }
-            if (!started) {
-                maxDurationJob?.cancel()
-                engine.releaseAfterIdle()
-                _state.value = DictationState.Error(context.getString(R.string.error_mic_busy))
+            try {
+                val samples = try {
+                    recorder.capture(end, MAX_DURATION_MS) {
+                        withContext(Dispatchers.Main.immediate) {
+                            if (!end.isCompleted) _state.value = DictationState.Recording(SystemClock.elapsedRealtime())
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Microphone capture failed", e)
+                    if (!end.isCompleted) _state.value = DictationState.Error(context.getString(R.string.error_mic_busy))
+                    return@launch
+                } ?: return@launch
+                _state.value = DictationState.Processing
+                val durationMs = samples.size * 1000L / AsrEngine.SAMPLE_RATE
+                if (durationMs >= MIN_DURATION_MS) {
+                    process(samples, durationMs)
+                } else if (insertWhenReady) {
+                    toast(R.string.toast_too_short)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not finish dictation", e)
+                _state.value = DictationState.Error(context.getString(R.string.error_recognition))
+            } finally {
+                captureEnd = null
+                insertWhenReady = false
+                engine.recordingFinished()
+                if (_state.value !is DictationState.Error) _state.value = DictationState.Idle
             }
         }
     }
 
     fun cancel() {
-        maxDurationJob?.cancel()
-        if (_state.value is DictationState.Recording) {
-            scope.launch { recorder.cancel() }
-        }
-        engine.releaseAfterIdle()
-        _state.value = DictationState.Idle
+        if (_state.value is DictationState.Error) _state.value = DictationState.Idle
+        if ((_state.value == DictationState.Starting || _state.value is DictationState.Recording) &&
+            captureEnd?.complete(false) == true
+        ) _state.value = DictationState.Stopping
     }
 
     fun finish() {
-        if (_state.value !is DictationState.Recording) return
-        maxDurationJob?.cancel()
-        _state.value = DictationState.Processing
+        if (_state.value is DictationState.Recording && captureEnd?.complete(true) == true) {
+            _state.value = DictationState.Processing
+        }
+    }
 
-        scope.launch {
-            val samples = recorder.stop()
-            val durationMs = samples.size * 1000L / AsrEngine.SAMPLE_RATE
-            if (durationMs < MIN_DURATION_MS) {
-                toast(R.string.toast_too_short)
-                engine.releaseAfterIdle()
-                _state.value = DictationState.Idle
-                return@launch
-            }
-            process(samples, durationMs)
+    /** Save an interrupted recording locally, even if another service instance connects during decoding. */
+    fun onServiceDisconnected() {
+        insertWhenReady = false
+        when (_state.value) {
+            DictationState.Starting, is DictationState.Error -> cancel()
+            is DictationState.Recording -> finish()
+            else -> Unit
         }
     }
 
@@ -168,36 +177,24 @@ class DictationController(
         val recognizedAt = SystemClock.elapsedRealtime()
         val recognized = try {
             engine.transcribe(samples)
-        } catch (t: Throwable) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Exception) {
             Log.e(TAG, "Transcription failed", t)
-            toast(R.string.toast_failed_saved)
+            toast(if (audioPath == null) R.string.error_recognition else R.string.toast_failed_saved)
             history.add(failedEntry())
-            _state.value = DictationState.Idle
             return
         }
         val recognitionMs = SystemClock.elapsedRealtime() - recognizedAt
 
         if (recognized.isBlank()) {
-            toast(R.string.toast_empty_saved)
+            toast(if (audioPath == null) R.string.toast_empty_result else R.string.toast_empty_saved)
             history.add(failedEntry())
-            _state.value = DictationState.Idle
             return
         }
 
         // Restore English brand/tech names the ASR rendered phonetically in Cyrillic.
         val text = BrandCorrector.correct(recognized)
-        val prefs = settings.settings.first()
-        val service = FlowAccessibilityService.instance
-        val outcome = if (service != null) {
-            TextInserter.insert(service, text, prefs)
-        } else {
-            TextInserter.copyToClipboard(context, text)
-            TextInserter.Outcome.CLIPBOARD
-        }
-        if (outcome == TextInserter.Outcome.CLIPBOARD) {
-            toast(R.string.toast_copied)
-        }
-
         history.add(
             DictationEntry(
                 text = text,
@@ -207,7 +204,15 @@ class DictationController(
                 audioPath = audioPath,
             ),
         )
-        _state.value = DictationState.Idle
+
+        val prefs = settings.settings.first()
+        if (insertWhenReady) {
+            FlowAccessibilityService.instance?.let { service ->
+                if (TextInserter.insert(service, text, prefs) == TextInserter.Outcome.CLIPBOARD) {
+                    toast(R.string.toast_copied)
+                }
+            }
+        }
     }
 
     /**
@@ -225,8 +230,7 @@ class DictationController(
 
         scope.launch {
             try {
-                val wave = withContext(Dispatchers.IO) { WaveReader.readWave(path) }
-                val text = BrandCorrector.correct(engine.transcribe(wave.samples, wave.sampleRate))
+                val text = BrandCorrector.correct(engine.transcribe(File(path)))
                 if (text.isBlank()) {
                     toast(R.string.toast_empty_result)
                 } else {
@@ -234,7 +238,9 @@ class DictationController(
                     TextInserter.copyToClipboard(context, text)
                     toast(R.string.toast_retry_copied)
                 }
-            } catch (t: Throwable) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Exception) {
                 Log.e(TAG, "Retranscribe failed", t)
                 toast(R.string.error_recognition)
             } finally {
@@ -243,18 +249,12 @@ class DictationController(
         }
     }
 
-    fun deleteEntry(entry: DictationEntry) {
-        scope.launch {
-            history.delete(entry.timestampMs)?.audioPath?.let { path ->
-                withContext(Dispatchers.IO) { audioStore.delete(path) }
-            }
-        }
-    }
+    fun deleteEntry(entry: DictationEntry) = deleteEntries(setOf(entry.timestampMs))
 
-    fun clearHistory() {
+    fun deleteEntries(ids: Set<Long>) {
         scope.launch {
-            history.clear()
-            withContext(Dispatchers.IO) { audioStore.deleteAll() }
+            val removed = history.delete(ids)
+            withContext(Dispatchers.IO) { removed.forEach { audioStore.delete(it.audioPath) } }
         }
     }
 

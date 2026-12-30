@@ -1,11 +1,2 @@
-# sherpa-onnx: the JNI layer creates/reads the Kotlin config and result classes via reflection.
-# The AAR ships a consumer proguard.txt; duplicated here for safety.
--keep class com.k2fsa.sherpa.onnx.** { *; }
-
-# kotlinx.serialization: serializable history models.
--keepclassmembers class com.gigaflow.voice.data.** {
-    *** Companion;
-}
--keepclasseswithmembers class com.gigaflow.voice.data.** {
-    kotlinx.serialization.KSerializer serializer(...);
-}
+# ONNX Runtime JNI resolves Java classes and tensor accessors by name.
+-keep class ai.onnxruntime.** { *; }
