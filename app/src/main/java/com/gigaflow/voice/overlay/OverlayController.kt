@@ -6,13 +6,19 @@ import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gigaflow.voice.data.SettingsStore
 import com.gigaflow.voice.dictation.DictationController
 import com.gigaflow.voice.dictation.DictationState
 import com.gigaflow.voice.ui.overlay.OverlayContent
 import com.gigaflow.voice.ui.theme.QuadricepsFlowTheme
+import com.gigaflow.voice.withAppLanguage
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,17 +64,21 @@ internal class OverlayController(
         val content = ComposeView(service).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
-                QuadricepsFlowTheme {
-                    OverlayContent(
-                        state = dictation.state,
-                        amplitude = dictation.amplitude,
-                        warnAfterMs = DictationController.WARN_AFTER_MS,
-                        onStart = dictation::start,
-                        onCancel = dictation::cancel,
-                        onFinish = dictation::finish,
-                        onDrag = ::onDrag,
-                        onDragEnd = ::onDragEnd,
-                    )
+                val state by dictation.state.collectAsStateWithLifecycle()
+                val context = remember(state) { service.withAppLanguage() }
+                CompositionLocalProvider(LocalContext provides context) {
+                    QuadricepsFlowTheme {
+                        OverlayContent(
+                            state = dictation.state,
+                            amplitude = dictation.amplitude,
+                            warnAfterMs = DictationController.WARN_AFTER_MS,
+                            onStart = dictation::start,
+                            onCancel = dictation::cancel,
+                            onFinish = dictation::finish,
+                            onDrag = ::onDrag,
+                            onDragEnd = ::onDragEnd,
+                        )
+                    }
                 }
             }
         }

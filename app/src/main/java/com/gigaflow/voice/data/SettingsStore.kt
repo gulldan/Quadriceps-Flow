@@ -28,7 +28,7 @@ data class Settings(
     /** Bubble docked to the right edge (false — to the left). */
     val bubbleOnRight: Boolean = true,
     /** Vertical bubble position as a fraction of the screen height. */
-    val bubbleYFraction: Float = 0.45f,
+    val bubbleYFraction: Float = 0.35f,
 )
 
 class SettingsStore(private val context: Context) {
@@ -40,7 +40,7 @@ class SettingsStore(private val context: Context) {
             autoCapitalize = p[AUTO_CAPITALIZE] ?: true,
             bubbleAlwaysVisible = p[BUBBLE_ALWAYS] ?: false,
             bubbleOnRight = p[BUBBLE_RIGHT] ?: true,
-            bubbleYFraction = p[BUBBLE_Y] ?: 0.45f,
+            bubbleYFraction = p[BUBBLE_Y] ?: 0.35f,
         )
     }
 

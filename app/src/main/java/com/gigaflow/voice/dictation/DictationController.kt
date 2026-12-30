@@ -18,6 +18,7 @@ import com.gigaflow.voice.data.HistoryStore
 import com.gigaflow.voice.data.SettingsStore
 import com.gigaflow.voice.overlay.FlowAccessibilityService
 import com.gigaflow.voice.overlay.TextInserter
+import com.gigaflow.voice.withAppLanguage
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,7 +110,7 @@ class DictationController(
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "Microphone capture failed", e)
-                    if (!end.isCompleted) _state.value = DictationState.Error(context.getString(R.string.error_mic_busy))
+                    if (!end.isCompleted) _state.value = DictationState.Error(message(R.string.error_mic_busy))
                     return@launch
                 } ?: return@launch
                 _state.value = DictationState.Processing
@@ -123,7 +124,7 @@ class DictationController(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Could not finish dictation", e)
-                _state.value = DictationState.Error(context.getString(R.string.error_recognition))
+                _state.value = DictationState.Error(message(R.string.error_recognition))
             } finally {
                 captureEnd = null
                 insertWhenReady = false
@@ -258,8 +259,10 @@ class DictationController(
         }
     }
 
+    private fun message(resId: Int): String = context.withAppLanguage().getString(resId)
+
     private fun toast(resId: Int) {
-        Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, message(resId), Toast.LENGTH_SHORT).show()
     }
 
     companion object {
