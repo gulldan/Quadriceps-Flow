@@ -7,6 +7,11 @@
 它是 [Wispr Flow](https://wisprflow.ai/) 的免费替代品，语音识别在手机上完成。无需账号，没有字数限制，应用也没有联网权限。
 
 <p align="center">
+<img src="docs/preview/demo.webp" width="300" alt="动画：点按短信输入框后出现麦克风按钮，说出一句话，点按对勾后文字输入到短信中">
+<br><em>在 Pixel 9a 上实时录制，语音为合成语音。</em>
+</p>
+
+<p align="center">
 <img src="docs/preview/recording.png" width="32%" alt="键盘上方的录音面板：取消、波形、四秒计时和完成按钮">
 <img src="docs/preview/transcript.png" width="32%" alt="听写的英文消息已插入文本框">
 <img src="docs/preview/history.png" width="32%" alt="最近的听写记录和复制按钮">

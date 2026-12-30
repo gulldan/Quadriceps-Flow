@@ -7,6 +7,11 @@
 It is a free alternative to [Wispr Flow](https://wisprflow.ai/) that recognizes speech on your phone. There is no account, no word limit and no internet permission.
 
 <p align="center">
+<img src="docs/preview/demo.webp" width="300" alt="Animation: a tap on a message field shows the microphone button, a sentence is spoken, a tap on the check mark types it into the message">
+<br><em>Recorded in real time on a Pixel 9a with synthetic speech.</em>
+</p>
+
+<p align="center">
 <img src="docs/preview/recording.png" width="32%" alt="Recording panel above the keyboard: cancel, waveform, four-second timer and the finish button">
 <img src="docs/preview/transcript.png" width="32%" alt="The dictated English message inserted into the text field">
 <img src="docs/preview/history.png" width="32%" alt="History of recent dictations with a Copy button">
