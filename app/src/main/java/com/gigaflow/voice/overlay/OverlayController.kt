@@ -1,6 +1,7 @@
 package com.gigaflow.voice.overlay
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.View
@@ -37,6 +38,7 @@ internal class OverlayController(
 
     private var view: ComposeView? = null
     private var bubbleOnRight = true
+    private var yFraction = 0.5f
 
     /** Keyboard visible and focus not in a password field (updated by the service). */
     private val keyboardContextVisible = MutableStateFlow(false)
@@ -61,7 +63,7 @@ internal class OverlayController(
                         state = dictation.state,
                         amplitude = dictation.amplitude,
                         warnAfterMs = DictationController.WARN_AFTER_MS,
-                        onToggle = dictation::toggle,
+                        onStart = dictation::start,
                         onCancel = dictation::cancel,
                         onFinish = dictation::finish,
                         onDrag = ::onDrag,
@@ -76,10 +78,9 @@ internal class OverlayController(
         scope.launch {
             val settings = settingsStore.settings.first()
             bubbleOnRight = settings.bubbleOnRight
-            layoutParams.gravity =
-                Gravity.TOP or (if (bubbleOnRight) Gravity.END else Gravity.START)
-            layoutParams.x = 0
-            layoutParams.y = (screenHeight() * settings.bubbleYFraction).roundToInt()
+            yFraction = settings.bubbleYFraction
+            layoutParams.gravity = edgeGravity()
+            layoutParams.y = (screenHeight() * yFraction).roundToInt()
 
             windowManager.addView(content, layoutParams)
             view = content
@@ -88,12 +89,17 @@ internal class OverlayController(
     }
 
     fun destroy() {
-        view?.let { v ->
-            runCatching { windowManager.removeViewImmediate(v) }
-        }
+        scope.cancel()
+        view?.let { if (it.isAttachedToWindow) windowManager.removeViewImmediate(it) }
         view = null
         lifecycleOwner.onDestroy()
-        scope.cancel()
+    }
+
+    /** After rotation the old pixel offset can lie outside the screen. */
+    fun restorePosition() {
+        val v = view ?: return
+        layoutParams.y = (screenHeight() * yFraction).roundToInt()
+        windowManager.updateViewLayout(v, layoutParams)
     }
 
     fun setKeyboardContextVisible(visible: Boolean) {
@@ -134,13 +140,17 @@ internal class OverlayController(
             layoutParams.x + v.width / 2f
         }
         bubbleOnRight = centerX > screenWidth / 2f
-        layoutParams.gravity = Gravity.TOP or (if (bubbleOnRight) Gravity.END else Gravity.START)
+        layoutParams.gravity = edgeGravity()
         layoutParams.x = 0
         windowManager.updateViewLayout(v, layoutParams)
 
-        val yFraction = layoutParams.y.toFloat() / screenHeight()
+        yFraction = layoutParams.y.toFloat() / screenHeight()
         scope.launch { settingsStore.setBubblePosition(bubbleOnRight, yFraction) }
     }
+
+    // Drag offsets are physical pixels, so the edge must not flip in right-to-left languages.
+    @SuppressLint("RtlHardcoded")
+    private fun edgeGravity(): Int = Gravity.TOP or (if (bubbleOnRight) Gravity.RIGHT else Gravity.LEFT)
 
     private fun screenWidth(): Int = service.resources.displayMetrics.widthPixels
 

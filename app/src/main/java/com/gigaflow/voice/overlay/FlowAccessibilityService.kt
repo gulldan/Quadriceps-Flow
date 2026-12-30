@@ -2,10 +2,18 @@ package com.gigaflow.voice.overlay
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.content.res.Configuration
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.gigaflow.voice.QuadricepsFlowApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * System integration point (similar to Wispr Flow):
@@ -17,26 +25,36 @@ import com.gigaflow.voice.QuadricepsFlowApp
 class FlowAccessibilityService : AccessibilityService() {
 
     private var overlay: OverlayController? = null
+    private var overlayStart: Job? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        if (instance === this) return
+        instance?.teardown()
         instance = this
+        _connected.value = true
         val app = QuadricepsFlowApp.from(this)
-        overlay = OverlayController(
-            service = this,
-            dictation = app.dictationController,
-            settingsStore = app.settingsStore,
-        ).also { it.show() }
-        refreshContext()
+        overlayStart = CoroutineScope(Dispatchers.Main.immediate).launch {
+            // The service can be enabled directly in Android settings. Nothing on screen
+            // is read until the user accepts the disclosure in the app.
+            app.settingsStore.settings.first { it.accessibilityConsent }
+            overlay = OverlayController(
+                service = this@FlowAccessibilityService,
+                dictation = app.dictationController,
+                settingsStore = app.settingsStore,
+            ).also { it.show() }
+            refreshContext()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlay?.restorePosition()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-            AccessibilityEvent.TYPE_VIEW_FOCUSED,
-            -> refreshContext()
-        }
+        // accessibility_service_config subscribes to window and input-focus changes.
+        refreshContext()
     }
 
     override fun onInterrupt() = Unit
@@ -52,20 +70,30 @@ class FlowAccessibilityService : AccessibilityService() {
     }
 
     private fun teardown() {
-        instance = null
+        if (instance === this) {
+            instance = null
+            _connected.value = false
+            QuadricepsFlowApp.from(this).dictationController.onServiceDisconnected()
+        }
+        overlayStart?.cancel()
         overlay?.destroy()
         overlay = null
     }
 
     /** Recomputes bubble visibility context: keyboard visible and focus not in a password field. */
     private fun refreshContext() {
-        val imeVisible = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-        val passwordFocused =
-            findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isPassword == true
-        overlay?.setKeyboardContextVisible(imeVisible && !passwordFocused)
+        val overlay = overlay ?: return
+        // The focus lookup is a call into the foreground app. Skip it while no keyboard is open.
+        overlay.setKeyboardContextVisible(
+            windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } &&
+                findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.isPassword != true,
+        )
     }
 
     companion object {
+        private val _connected = MutableStateFlow(false)
+        val connected = _connected.asStateFlow()
+
         @Volatile
         var instance: FlowAccessibilityService? = null
             private set

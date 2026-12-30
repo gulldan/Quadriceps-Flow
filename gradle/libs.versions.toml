@@ -1,25 +1,19 @@
-# Versions verified against official sources on 2026-06-07:
-#  - AGP:        https://developer.android.com/build/releases/gradle-plugin (9.2.x stable; min Gradle 9.4.1, JDK 17+)
-#  - Gradle:     https://services.gradle.org/versions/current -> 9.5.1
-#  - Kotlin:     https://github.com/JetBrains/kotlin/releases -> 2.4.0 (compose plugin ships with Kotlin)
-#  - Compose BOM https://developer.android.com/develop/ui/compose/bom/bom-mapping -> 2026.05.01 (ui 1.11.2, material3 1.4.0)
-#  - androidx:   maven.google.com metadata (stable channel)
-#  - sherpa-onnx https://github.com/k2-fsa/sherpa-onnx/releases -> v1.13.2 (AAR in app/libs, not on Maven Central)
-
 [versions]
-agp = "9.2.1"
-kotlin = "2.4.0"
-coreKtx = "1.19.0"
-activityCompose = "1.13.0"
-composeBom = "2026.05.01"
-lifecycle = "2.10.0"
+agp = "9.5.3"
+kotlin = "2.5.0"
+coreKtx = "1.20.0"
+activityCompose = "1.13.1"
+composeBom = "2026.12.00"
+lifecycle = "2.11.1"
 savedstate = "1.5.0"
 coroutines = "1.11.0"
-datastore = "1.2.1"
-serializationJson = "1.11.0"
-junit = "4.13.2"
+datastore = "1.3.0"
+serializationJson = "1.13.0"
+onnxruntime = "1.32.0"
+junit = "6.1.3"
 
 [libraries]
+onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -35,7 +29,9 @@ androidx-savedstate = { group = "androidx.savedstate", name = "savedstate", vers
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
-junit = { group = "junit", name = "junit", version.ref = "junit" }
+junit-bom = { group = "org.junit", name = "junit-bom", version.ref = "junit" }
+junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter" }
+junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

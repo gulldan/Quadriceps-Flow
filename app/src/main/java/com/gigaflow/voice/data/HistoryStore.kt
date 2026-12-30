@@ -1,18 +1,25 @@
 package com.gigaflow.voice.data
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.gigaflow.voice.dictation.TranscriptFormatter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-private val Context.historyDataStore by preferencesDataStore(name = "history")
+private val Context.historyDataStore by preferencesDataStore(
+    name = "history",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 @Serializable
 data class DictationEntry(
@@ -38,11 +45,10 @@ class HistoryStore(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     private val listSerializer = ListSerializer(DictationEntry.serializer())
 
-    val entries: Flow<List<DictationEntry>> = context.historyDataStore.data.map { p ->
-        p[ENTRIES]?.let { raw ->
-            runCatching { json.decodeFromString(listSerializer, raw) }.getOrDefault(emptyList())
-        } ?: emptyList()
-    }
+    // The UI collects this on the main thread, so the JSON is parsed elsewhere.
+    val entries: Flow<List<DictationEntry>> = context.historyDataStore.data
+        .map { it.readEntries() }
+        .flowOn(Dispatchers.Default)
 
     val stats: Flow<DictationStats> = context.historyDataStore.data.map { p ->
         DictationStats(
@@ -75,22 +81,17 @@ class HistoryStore(private val context: Context) {
         }
     }
 
-    /** Deletes an entry and returns it (so the caller can delete the audio file). */
-    suspend fun delete(timestampMs: Long): DictationEntry? {
-        var removed: DictationEntry? = null
+    /** Only the entries the user confirmed are removed. Lifetime statistics are retained. */
+    suspend fun delete(ids: Set<Long>): List<DictationEntry> {
+        var removed = emptyList<DictationEntry>()
         context.historyDataStore.edit { p ->
-            val current = p.readEntries()
-            removed = current.find { it.timestampMs == timestampMs }
-            p[ENTRIES] = json.encodeToString(
-                listSerializer,
-                current.filterNot { it.timestampMs == timestampMs },
-            )
+            val (selected, remaining) = p.readEntries().partition { it.timestampMs in ids }
+            if (selected.isEmpty()) return@edit
+            removed = selected
+            if (remaining.isEmpty()) p.remove(ENTRIES)
+            else p[ENTRIES] = json.encodeToString(listSerializer, remaining)
         }
         return removed
-    }
-
-    suspend fun clear() {
-        context.historyDataStore.edit { it.remove(ENTRIES) }
     }
 
     private fun androidx.datastore.preferences.core.Preferences.readEntries(): List<DictationEntry> =

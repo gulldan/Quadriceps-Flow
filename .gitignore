@@ -7,6 +7,5 @@ captures/
 *.iml
 .DS_Store
 
-# ASR model: encoder.int8.onnx is 214 MB (over GitHub's 100 MB file limit).
-# Keep the model locally under models/ to build, or track it with Git LFS.
+# Local model files from older releases.
 /models/

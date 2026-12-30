@@ -4,10 +4,7 @@ package com.gigaflow.voice.dictation
  * Restores English tech/brand names that the Russian ASR writes phonetically in
  * Cyrillic (e.g. "гит хаб" → "GitHub", "гугл хром" → "Google Chrome").
  *
- * GigaAM v3 emits only Cyrillic tokens, so a brand's Latin spelling can only be
- * recovered as a post-processing step. This is a curated dictionary lookup — no model
- * weights, sub-millisecond, deterministic, and easy to extend. It is deliberately
- * conservative (only fairly unambiguous renderings) to avoid corrupting ordinary words.
+ * Only unambiguous phonetic spellings are replaced.
  */
 object BrandCorrector {
 
@@ -44,6 +41,11 @@ object BrandCorrector {
 
     private val WHITESPACE = Regex("\\s+")
 
+    // The bilingual model sometimes switches alphabets inside a word: "Teleграм", "GitHаб".
+    private val MIXED_WORD = Regex("(?=\\p{L}*[A-Za-z])(?=\\p{L}*[а-яё])\\p{L}+", RegexOption.IGNORE_CASE)
+    private val LATIN_TO_CYRILLIC = "abcdefghiklmnoprstuvz".zip("абсдефгхиклмнопрстувз").toMap()
+    private val VARIANTS = DICTIONARY.flatMapTo(HashSet()) { it.second }
+
     // One regex per variant, longest variant first so multi-word phrases win over their
     // prefixes (e.g. "гугл хром" before "гугл"). Lookarounds keep matches on whole words.
     private val rules: List<Pair<Regex, String>> =
@@ -58,7 +60,10 @@ object BrandCorrector {
     /** Returns [text] with known Cyrillic-rendered brand names restored to their Latin form. */
     fun correct(text: String): String {
         if (text.isEmpty()) return text
-        var result = text
+        var result = MIXED_WORD.replace(text) { word ->
+            val cyrillic = word.value.lowercase().map { LATIN_TO_CYRILLIC[it] ?: it }.joinToString("")
+            if (cyrillic in VARIANTS) cyrillic else word.value
+        }
         for ((regex, canonical) in rules) {
             result = regex.replace(result) { canonical }
         }

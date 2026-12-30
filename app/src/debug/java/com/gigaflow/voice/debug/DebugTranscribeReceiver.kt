@@ -6,9 +6,10 @@ import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
 import com.gigaflow.voice.QuadricepsFlowApp
+import com.gigaflow.voice.data.readWave
 import com.gigaflow.voice.overlay.FlowAccessibilityService
 import com.gigaflow.voice.overlay.TextInserter
-import com.k2fsa.sherpa.onnx.WaveReader
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -19,11 +20,12 @@ import kotlinx.coroutines.withContext
  * Debug builds only: transcribe a WAV file via an adb broadcast, to exercise the
  * ASR pipeline on an emulator without a microphone:
  *
+ * adb shell 'run-as com.gigaflow.voice.debug sh -c "mkdir -p files && cat > files/test.wav"' < test.wav
  * adb shell am broadcast -a com.gigaflow.voice.DEBUG_TRANSCRIBE \
- *   -n com.gigaflow.voice/.debug.DebugTranscribeReceiver \
- *   --es path /storage/emulated/0/Android/data/com.gigaflow.voice/files/test.wav
+ *   -n com.gigaflow.voice.debug/com.gigaflow.voice.debug.DebugTranscribeReceiver \
+ *   --es path /data/data/com.gigaflow.voice.debug/files/test.wav
  *
- * Result is in logcat under the QuadricepsFlowDebug tag.
+ * Ordered broadcasts return the full transcript. Timing is logged under QuadricepsFlowDebug.
  */
 class DebugTranscribeReceiver : BroadcastReceiver() {
 
@@ -34,15 +36,17 @@ class DebugTranscribeReceiver : BroadcastReceiver() {
             return
         }
         val insert = intent.getBooleanExtra("insert", false)
+        val ordered = isOrderedBroadcast
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 val app = QuadricepsFlowApp.from(context)
-                val wave = WaveReader.readWave(path)
+                val wave = readWave(File(path))
                 Log.i(TAG, "DEBUG_TRANSCRIBE: ${wave.samples.size} samples @${wave.sampleRate}Hz")
                 val startedAt = SystemClock.elapsedRealtime()
                 val recognized = app.asrEngine.transcribe(wave.samples, wave.sampleRate)
                 val tookMs = SystemClock.elapsedRealtime() - startedAt
+                if (ordered) pending.resultData = recognized
                 Log.i(TAG, "DEBUG_TRANSCRIBE OK (${tookMs}ms): $recognized")
 
                 // --ez insert true: additionally verify insertion into the active field.

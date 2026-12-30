@@ -4,27 +4,48 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// The upload key for Google Play stays outside the repository. See docs/google-play.md.
+val uploadKeystore: String? = System.getenv("UPLOAD_KEYSTORE")
+
 android {
     namespace = "com.gigaflow.voice"
-    // compileSdk 37 is required by androidx.core 1.19+ (the Android 17 SDK is finalized).
-    // targetSdk stays at 36: runtime behavior targets the current stable Android release.
-    compileSdk = 37
+    buildToolsVersion = "37.0.0"
+    ndkVersion = "30.0.16248370"
+    externalNativeBuild.ndkBuild.path = file("src/main/cpp/Android.mk")
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.gigaflow.voice"
         minSdk = 29
-        targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        targetSdk = 37
+        versionCode = 5
+        versionName = "1.3.0"
 
-        // Ship arm64-v8a only (target phone + arm64 emulator). The sherpa-onnx AAR also
-        // bundles armeabi-v7a/x86/x86_64 — dropping them saves ~35 MB of APK.
         ndk {
+            // The distribution targets ARM64 phones and the ARM64 emulator.
+            //noinspection ChromeOsAbiSupport
             abiFilters += "arm64-v8a"
         }
     }
 
+    signingConfigs {
+        if (uploadKeystore != null) {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("UPLOAD_KEY_PASSWORD") ?: storePassword
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Installs next to the release build, so tests never touch real history.
+            applicationIdSuffix = ".debug"
+        }
         release {
             // R8 full mode is the AGP 9 default; minify shrinks/optimizes code,
             // shrinkResources strips unused resources (model assets are untouched).
@@ -34,8 +55,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Signed with the debug key so release builds can be installed directly.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without an upload key the build is signed for local installation only.
+            signingConfig = signingConfigs.getByName(if (uploadKeystore != null) "upload" else "debug")
         }
     }
 
@@ -49,26 +70,38 @@ android {
     }
 
     androidResources {
-        // ONNX models must stay uncompressed in the APK: faster reads and lower peak RAM at load.
+        // The recognizer memory-maps both graphs directly from the APK.
         noCompress += "onnx"
-        // The server-side Silero VAD is not used here.
-        ignoreAssetsPatterns += "!silero_vad.onnx"
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "ru")
     }
 
-    sourceSets {
-        getByName("main") {
-            // GigaAM v3 model lives under the project's models/ directory:
-            // models/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16/{encoder.int8.onnx,decoder.onnx,joiner.onnx,tokens.txt}
-            assets.srcDir(rootProject.layout.projectDirectory.dir("models"))
+    // The app works offline, so both languages must be installed from the start.
+    bundle.language.enableSplit = false
+}
+
+val checkModelWeights = tasks.register("checkModelWeights") {
+    val models = layout.projectDirectory.dir("src/main/assets/gigaam-v4-ctc")
+    val ctc = models.file("ctc.int8.onnx")
+    val vad = models.file("vad.onnx")
+    inputs.file(ctc)
+    inputs.file(vad)
+    doLast {
+        check(ctc.asFile.length() == 241_419_690L) {
+            "GigaAM v4 weights are missing or incomplete. Run git lfs pull before building."
+        }
+        check(vad.asFile.length() == 1_725_803L) {
+            "Expected the 8-bit GigaAM VAD. Rebuild it with uv run scripts/export-gigaam-vad.py."
         }
     }
 }
+tasks.named("preBuild") { dependsOn(checkModelWeights) }
+tasks.withType<Test>().configureEach { useJUnitPlatform() }
 
 // With built-in Kotlin, jvmTarget is inherited from android.compileOptions.targetCompatibility (17).
 
 dependencies {
-    // ASR engine: the official sherpa-onnx Android AAR (JNI + Kotlin API).
-    implementation(files("libs/sherpa-onnx-1.13.2.aar"))
+    implementation(libs.onnxruntime.android)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -90,5 +123,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
 
-    testImplementation(libs.junit)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }

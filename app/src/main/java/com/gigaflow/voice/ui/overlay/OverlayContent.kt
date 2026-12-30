@@ -5,7 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -43,6 +43,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,7 +67,7 @@ internal fun OverlayContent(
     state: StateFlow<DictationState>,
     amplitude: StateFlow<Float>,
     warnAfterMs: Long,
-    onToggle: () -> Unit,
+    onStart: () -> Unit,
     onCancel: () -> Unit,
     onFinish: () -> Unit,
     onDrag: (Float, Float) -> Unit,
@@ -80,7 +81,9 @@ internal fun OverlayContent(
         // (an "island", like Wispr Flow). Animating the size on the WRAP_CONTENT overlay
         // window caused a per-frame resize — the pill used to crawl out in stutters.
         when (val s = dictationState) {
-            is DictationState.Idle -> IdleBubble(onToggle, onDrag, onDragEnd)
+            is DictationState.Idle -> IdleBubble(onStart, onDrag, onDragEnd)
+            DictationState.Starting -> ProgressPill(stringResource(R.string.status_mic_starting), onCancel)
+            DictationState.Stopping -> ProgressPill(stringResource(R.string.status_stopping))
             is DictationState.Recording -> RecordingPill(
                 startedAtMs = s.startedAtMs,
                 amplitude = amplitude,
@@ -89,7 +92,7 @@ internal fun OverlayContent(
                 onFinish = onFinish,
             )
 
-            is DictationState.Processing -> ProcessingPill()
+            is DictationState.Processing -> ProgressPill(stringResource(R.string.bubble_processing))
             is DictationState.Error -> ErrorPill(
                 message = s.message,
                 onDismiss = onCancel,
@@ -100,7 +103,7 @@ internal fun OverlayContent(
 
 @Composable
 private fun IdleBubble(
-    onToggle: () -> Unit,
+    onStart: () -> Unit,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
@@ -112,27 +115,10 @@ private fun IdleBubble(
     }
     val scale by animateFloatAsState(if (shrunk) 0.72f else 1f, label = "bubbleScale")
     val alpha by animateFloatAsState(if (shrunk) 0.85f else 1f, label = "bubbleAlpha")
-    val haptic = LocalHapticFeedback.current
-
     val bubbleShape = RoundedCornerShape(20.dp)
     Box(
         modifier = Modifier
             .size(60.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                this.alpha = alpha
-            }
-            .shadow(8.dp, bubbleShape)
-            .background(BubbleSurface, bubbleShape)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggle()
-                    },
-                )
-            }
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDrag = { change, amount ->
@@ -142,11 +128,19 @@ private fun IdleBubble(
                     onDragEnd = onDragEnd,
                     onDragCancel = onDragEnd,
                 )
-            },
+            }
+            .clickable(role = Role.Button, onClick = onStart)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                this.alpha = alpha
+            }
+            .shadow(8.dp, bubbleShape)
+            .background(BubbleSurface, bubbleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_quad),
+            painter = painterResource(R.drawable.ic_mic),
             contentDescription = stringResource(R.string.bubble_mic),
             tint = BubbleOnSurface,
             modifier = Modifier.size(32.dp),
@@ -163,15 +157,17 @@ private fun RecordingPill(
     onFinish: () -> Unit,
 ) {
     var elapsedMs by remember { mutableLongStateOf(0L) }
+    val haptic = LocalHapticFeedback.current
     LaunchedEffect(startedAtMs) {
+        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         while (true) {
             elapsedMs = SystemClock.elapsedRealtime() - startedAtMs
-            delay(200)
+            delay(1000L - elapsedMs % 1000L)
         }
     }
 
     Pill {
-        IconButton(onClick = onCancel, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onCancel, modifier = Modifier.size(48.dp)) {
             Icon(
                 painter = painterResource(R.drawable.ic_close),
                 contentDescription = stringResource(R.string.bubble_cancel),
@@ -190,7 +186,7 @@ private fun RecordingPill(
             text = formatElapsed(elapsedMs),
             style = MaterialTheme.typography.labelLarge,
             color = if (elapsedMs >= warnAfterMs) {
-                FlowAmber
+                MaterialTheme.colorScheme.error
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
@@ -199,7 +195,7 @@ private fun RecordingPill(
         )
         FilledIconButton(
             onClick = onFinish,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(48.dp),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -215,7 +211,7 @@ private fun RecordingPill(
 }
 
 @Composable
-private fun ProcessingPill() {
+private fun ProgressPill(message: String, onCancel: (() -> Unit)? = null) {
     Pill {
         CircularProgressIndicator(
             modifier = Modifier
@@ -224,11 +220,16 @@ private fun ProcessingPill() {
             strokeWidth = 2.5.dp,
         )
         Text(
-            text = stringResource(R.string.bubble_processing),
+            text = message,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
+        if (onCancel != null) {
+            IconButton(onClick = onCancel) {
+                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.bubble_cancel))
+            }
+        }
     }
 }
 
@@ -256,7 +257,7 @@ private fun ErrorPill(
                 .padding(horizontal = 8.dp)
                 .widthIn(max = 150.dp),
         )
-        IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
             Icon(
                 painter = painterResource(R.drawable.ic_close),
                 contentDescription = stringResource(R.string.bubble_cancel),
