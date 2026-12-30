@@ -1,67 +1,75 @@
-**English** · [Русский](README.ru.md)
-
 # Quadriceps Flow
 
-Dictate a message in Russian without switching keyboards. Tap the floating button, speak, then tap ✓. Flow turns speech into text on your Android phone and inserts it at the cursor, even in airplane mode.
+**English** · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+
+**Free voice typing for Android that works offline.** Tap the floating microphone in any app, speak English or Russian, and tap ✓. The text appears at the cursor, with punctuation.
+
+It is a free alternative to [Wispr Flow](https://wisprflow.ai/) that recognizes speech on your phone. There is no account, no word limit and no internet permission.
 
 <p align="center">
-<img src="docs/preview/recording.png" width="32%" alt="Floating controls with a three-second recording, cancel and finish buttons">
-<img src="docs/preview/transcript.png" width="32%" alt="Russian transcript in the text field above the keyboard">
-<img src="docs/preview/settings.png" width="32%" alt="Settings for spacing, capitalization and the floating button">
+<img src="docs/preview/recording.png" width="32%" alt="Recording panel above the keyboard: cancel, waveform, four-second timer and the finish button">
+<img src="docs/preview/transcript.png" width="32%" alt="The dictated English message inserted into the text field">
+<img src="docs/preview/history.png" width="32%" alt="History of recent dictations with a Copy button">
 </p>
 
-*“Let’s meet tomorrow at 10 at the park entrance.” Flow transcribed a synthetic voice sample on an Android emulator. The history contains sample messages.*
+*Synthetic speech dictated through the microphone of a Galaxy S24 Ultra. The transcripts are unedited.*
 
-[GigaAM v3](https://github.com/salute-developers/GigaAM) runs on the device through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Recognition starts when you finish recording.
+## How it differs from Wispr Flow
 
-## Try a short dictation
+| | Quadriceps Flow | Wispr Flow |
+| --- | --- | --- |
+| Price | Free, no limits | Free with a weekly allowance, or $15 a month |
+| Speech recognition | On the phone | In the cloud |
+| Without internet | Works | Does not work |
+| Languages | English and Russian | 100+ |
+| Removes filler words and rewrites text | No, it types what you say | Yes |
+| Platforms | Android 10 and later | Android, iOS, Mac, Windows, Linux |
 
-Allow microphone access and enable **Quadriceps Flow — голосовой ввод** in Android accessibility settings. The service reads the active field to place text and draws an accessibility overlay. It does not need a separate permission to draw over other apps. Try the field on the main screen first.
+Wispr Flow details come from its [pricing page](https://wisprflow.ai/pricing), [website](https://wisprflow.ai/) and [documentation](https://docs.wisprflow.ai/) as of 30 December 2026. The two projects are not affiliated.
 
-| State | What happens |
-| --- | --- |
-| Ready | Focus a text field to open the keyboard. Tap the floating button. The service hides the button for fields Android marks as passwords. |
-| Recording | A waveform and timer appear. Say “открой гит хаб”. Tap ✓ to finish or ✕ to cancel. Recordings are limited to five minutes. |
-| Processing | The model decodes the clip. The [correction dictionary](app/src/main/java/com/gigaflow/voice/dictation/BrandCorrector.kt) maps forms such as `гит хаб` to `GitHub`. Check the text at the cursor before sending it. |
+## Dictate
 
-## Where audio and text go
+1. Open the app and tap **Turn on**. Read what the accessibility service can access, tap **Agree**, then switch on **Quadriceps Flow** in Android settings.
+2. Allow the microphone.
+3. Tap a text field in any app, then the floating microphone. Drag the button if it covers something.
+4. Speak for up to five minutes. Tap **✓** to insert the text or **✕** to discard the recording.
 
-- **Recordings.** The app saves up to 20 mono WAV files in its private `filesDir/recordings/` directory, including clips that failed recognition. [Audio storage](app/src/main/java/com/gigaflow/voice/data/AudioStore.kt)
-- **History.** [DataStore](app/src/main/java/com/gigaflow/voice/data/HistoryStore.kt) retains up to 100 recent entries. An older transcript can outlive its recording. In **Недавнее** (Recent), use **Ещё → Удалить** to remove one entry and its remaining audio, or **Очистить** to clear entries and recordings. Cumulative usage counters remain.
-- **Clipboard.** [Text insertion](app/src/main/java/com/gigaflow/voice/overlay/TextInserter.kt) tries direct editing first. If the field rejects it, the app puts the transcript on the clipboard and requests a paste. With no suitable field, you can paste it manually. Copying or successfully re-transcribing a history item also writes to the system clipboard. Clearing history does not erase clipboard contents or text already inserted in another app.
+If a field refuses the text, the app copies it to the clipboard. The button stays hidden in password fields. History keeps the last 100 texts and 20 recordings, so you can copy a text again or repeat the recognition.
 
-## Build and install
+## Speed on a Galaxy S24 Ultra
 
-Use JDK 17+, Android SDK platform 37 and an ARM64 device or emulator running Android 10 or later (API 29+). Set `JAVA_HOME` and `ANDROID_HOME`.
+| Recording | Recognition time |
+| --- | ---: |
+| 3 seconds | 0.13 s |
+| 10 seconds, English | 0.4 s |
+| 5 minutes, Russian | 12 s |
 
-```bash
+The model loads in 1 to 3 seconds when you start recording and leaves memory after 30 seconds without use. [Models, accuracy and memory measurements](docs/recognition.md)
+
+## Privacy
+
+Audio, texts and history stay in the app’s private storage and are excluded from Android backups. The app has no analytics and cannot open a network connection, because it does not request the internet permission. [Privacy policy](PRIVACY.md)
+
+## Build
+
+You need Git LFS, JDK 21 and the Android SDK with `platforms;android-37.2`, `build-tools;37.0.0` and `ndk;30.0.16248370`. Set `JAVA_HOME` and `ANDROID_HOME`, then connect an ARM64 phone or start an ARM64 emulator with Android 10 or later.
+
+```sh
 git clone https://github.com/gulldan/Quadriceps-Flow.git
 cd Quadriceps-Flow
-```
-
-The [Android library](app/libs/sherpa-onnx-1.13.2.aar) is included. The model is excluded from Git. Place [these four model files](https://github.com/gulldan/asrcpp-gigaam/tree/e2926128768497e728c54160a33d34779d4e873c/models/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16) under the repository root before building. Use the actual ONNX files if downloading through Git LFS.
-
-```text
-models/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16/
-├── encoder.int8.onnx
-├── decoder.onnx
-├── joiner.onnx
-└── tokens.txt
-```
-
-Connect the device with USB debugging enabled or start an ARM64 emulator.
-
-```bash
-./gradlew :app:testDebugUnitTest
+git lfs install --local
+git lfs pull
 ./gradlew :app:installDebug
 ```
 
-The [recognizer](app/src/main/java/com/gigaflow/voice/asr/AsrEngine.kt) looks for a complete copy under `getExternalFilesDir(null)/models/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16/` first, then uses the APK assets. The model takes about 220 MB and the original APK was about 258 MB. The release configuration uses a debug signing key. Use your own release signing setup before distributing builds.
+The debug build installs next to the release build as `com.gigaflow.voice.debug`. To run the tests and lint checks and build a release APK:
 
-## Implementation
+```sh
+./gradlew :app:test :app:lintRelease :app:assembleRelease
+```
 
-Flow sometimes inserted the field’s placeholder text into a dictated message. I [fixed the insertion logic](https://github.com/gulldan/Quadriceps-Flow/commit/6abb045cc97c8cec12a30c9c28f435c62e7ad746) and made Flow release the speech recognizer when idle.
+Without an upload key, release builds are signed with your debug key. [Signing and publishing on Google Play](docs/google-play.md)
 
-- [Dictation controller](app/src/main/java/com/gigaflow/voice/dictation/DictationController.kt) coordinates recording, recognition, insertion and retries. The NeMo transducer uses 16 kHz audio, 64 features and greedy decoding.
-- [App configuration](app/build.gradle.kts) sets `com.gigaflow.voice`, target SDK 36, `arm64-v8a` and uncompressed ONNX assets. [Build versions](gradle/libs.versions.toml) include AGP 9.2.1, Kotlin 2.4.0 and Compose BOM 2026.05.01. The [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties) uses 9.5.1.
-- One Samsung device took roughly 150–270 ms to recognize a few seconds of audio in the original test. Timing depends on the phone, clip and model state.
+## Built with
+
+[GigaAM v4](https://huggingface.co/ai-sage/GigaAM-v4) recognizes speech and detects pauses, [ONNX Runtime](https://onnxruntime.ai/) runs both models on the CPU, and the interface uses Kotlin and Jetpack Compose. GigaAM and ONNX Runtime use the MIT license.
